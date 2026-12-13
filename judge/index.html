@@ -54,18 +54,28 @@ h1{margin:0;font-size:18px;font-weight:900;color:var(--g2)}
   var SKIP = "写真では分からない";
   var API = "https://script.google.com/macros/s/AKfycbzNd2q19gPE3xqu3EIPdTs4LlR3r-dkSKF6RkSW7OUAwLnCNIEVDmi7Gaqo3QeHZPwIcQ/exec";
   var KEY = decodeURIComponent(location.hash.replace(/^#/, "").replace(/^k=/, ""));
-  var skipped = [], cur = null;
+  var skipped = [], sent = [], cur = null;
+  var buf = [], fetching = false, ended = false;          // 先読みした次の写真（最大 AHEAD 件）
+  var AHEAD = 2, nSent = 0, nDone = 0, leftBase = null, sentAtBase = 0, failed = 0;
   var main = document.getElementById("main"), left = document.getElementById("left"), err = document.getElementById("err");
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 
-  function show(res) {
-    err.textContent = "";
-    left.textContent = "残り " + res.left + " 件";
-    cur = res.item;
-    if (!cur) {
+  function leftNow() { return leftBase === null ? null : Math.max(0, leftBase - (nSent - sentAtBase)); }
+  function showLeft() { var n = leftNow(); left.textContent = n === null ? "" : "残り " + n + " 件"; }
+  var checking = false;
+  function showEnd() {                                        // 保存が全部終わってから、残りの件数をサーバーに聞き直す
+    cur = null; showLeft();
+    if (nSent > nDone + failed) { main.innerHTML = '<p class="msg">回答を保存しています…</p>'; return; }
+    if (checking) return;
+    checking = true;
+    call("api=next&skip=" + encodeURIComponent(skipped.join(","))).then(function (res) {
+      checking = false; leftBase = res.left; sentAtBase = nSent; showLeft();
+      if (res.item) { ended = false; buf.push(res.item); advance(); return; }   // その間に新しい写真が増えた
       main.innerHTML = '<p class="msg">' + (res.left ? "「あとで」にした " + res.left + " 件が残っています。ページを開き直すと、もう一度出ます。" : "合否を付ける写真は、今はありません。お疲れさまでした。") + '</p>';
-      return;
-    }
+    }).catch(function () { checking = false; main.innerHTML = '<p class="msg">合否を付ける写真は、今はありません。</p>'; });
+  }
+  function show(item) {
+    cur = item; showLeft();
     var t = String(cur.time), when = Number(t.slice(5, 7)) + "/" + Number(t.slice(8, 10)) + " " + Number(t.slice(11, 13)) + ":" + t.slice(14, 16);
     main.innerHTML =
       '<h2 class="store">' + esc(cur.store) + '店<small>' + esc(when) + ' の写真</small></h2>' +
@@ -91,17 +101,55 @@ h1{margin:0;font-size:18px;font-weight:900;color:var(--g2)}
       .then(function (r) { return r.json(); })
       .then(function (d) { if (d && d.error) throw new Error(d.error); return d; });
   }
-  function next() { call("api=next&skip=" + encodeURIComponent(skipped.join(","))).then(show).catch(fail); }
+
+  // 次の写真を先読みする。表示中・先読み済み・送信済み・「あとで」の ID は飛ばしてもらう
+  function fill() {
+    if (fetching || ended || buf.length >= AHEAD) return;
+    fetching = true;
+    var ex = skipped.concat(sent, buf.map(function (x) { return x.id; }), cur ? [cur.id] : []);
+    var s0 = nSent, u0 = nSent - nDone - failed;
+    call("api=next&skip=" + encodeURIComponent(ex.join(","))).then(function (res) {
+      fetching = false;
+      leftBase = res.left - u0; sentAtBase = s0;              // 送ったがまだ書き込まれていない回答の分を引く
+      if (res.item) buf.push(res.item); else ended = true;
+      if (!cur) advance(); else { showLeft(); fill(); }
+    }).catch(function (e) {
+      fetching = false;
+      if (cur) { setTimeout(fill, 2000); return; }            // 表示中なら、裏でもう一度試す
+      if (leftBase === null) { fail(e); return; }             // 最初の1件が取れない＝URL が違う等
+      main.innerHTML = '<p class="msg">読み込み中…</p>'; setTimeout(fill, 2000);
+    });
+  }
+  function advance() {
+    err.textContent = failed ? "保存できなかった回答が " + failed + " 件あります。ページを開き直すと、その写真がもう一度出ます。" : "";
+    if (buf.length) { show(buf.shift()); fill(); return; }
+    cur = null;
+    if (ended) { showEnd(); return; }
+    main.innerHTML = '<p class="msg">読み込み中…</p>';
+    fill();
+  }
+  // 回答は裏で送る（失敗したら3回までやり直す）
+  function send(id, level, tries) {
+    call("api=answer&id=" + encodeURIComponent(id) + "&level=" + encodeURIComponent(level)).then(function () {
+      nDone++; if (!cur && ended) showEnd();
+    }).catch(function () {
+      if (tries < 3) { setTimeout(function () { send(id, level, tries + 1); }, 1500 * tries); return; }
+      failed++;
+      err.textContent = "保存できなかった回答が " + failed + " 件あります。ページを開き直すと、その写真がもう一度出ます。";
+      if (!cur && ended) showEnd();
+    });
+  }
+  window.addEventListener("beforeunload", function (e) { if (nSent > nDone + failed) { e.preventDefault(); e.returnValue = ""; } });
 
   main.addEventListener("click", function (e) {
     var b = e.target.closest ? e.target.closest("button") : null;
     if (!b || !cur) return;
-    busy(true);
-    if (b.getAttribute("data-later")) { skipped.push(cur.id); next(); return; }
-    call("api=answer&id=" + encodeURIComponent(cur.id) + "&level=" + encodeURIComponent(b.getAttribute("data-lv"))).then(next).catch(fail);
+    if (b.getAttribute("data-later")) skipped.push(cur.id);
+    else { sent.push(cur.id); nSent++; send(cur.id, b.getAttribute("data-lv"), 1); }
+    advance();
   });
   if (!KEY) { main.innerHTML = '<p class="msg">このページは開けません。URL を確かめてください。</p>'; return; }
-  next();
+  fill();
 })();
 </script>
 </body>
