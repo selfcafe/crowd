@@ -113,7 +113,7 @@ body.in-frame{background:transparent}
   "use strict";
   var API = "https://script.google.com/macros/s/AKfycbyJMyCHGeEG14op4hXbIEPsqlALuyM6PF4TwNRm4ouUiH-1tkcREGwlGotKRNhar0_K/exec";
   var REFRESH_MS = 2 * 60 * 1000;
-  var STALE_MIN = 60;
+  var STALE_MIN = 60; var SHOW_GUIDE = false;
   var NEAR_N = 6;
   var LEVELS = ["空いています", "やや空いています", "やや混雑", "混雑", "ほぼ満席"];
   var COLORS = ["var(--lv0)", "var(--lv1)", "var(--lv2)", "var(--lv3)", "var(--lv4)"];
@@ -222,7 +222,7 @@ body.in-frame{background:transparent}
     }).join("")
       : '<li class="msg">' + (only ? "「" + esc(only) + "」の混雑状況はまだありません。" : "混雑状況を表示できる店舗はまだありません。") + '</li>';
     stampEl.textContent = hm(now) + " 更新（自動で更新します）";
-    renderGuide(data, today);
+    if (SHOW_GUIDE) renderGuide(data, today);
     renderFav(today);
     if (center) renderNear();
   }
