@@ -79,6 +79,16 @@ body.in-frame{background:transparent}
 .guide-walk{margin:0;font-size:13px;color:var(--sub)}
 .guide-walk b{color:var(--g)}
 @media (max-width:480px){.guide-row{grid-template-columns:1fr}}
+.favbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 6px}
+.favbox h2{margin:0 0 14px;font-size:20px}
+.favbox h3{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--ink)}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:15px}
+.frow:last-child{border-bottom:0}
+.frow .fname{color:var(--sub);min-width:0;overflow-wrap:anywhere}
+.frow .fst{flex:none;font-weight:700;color:var(--ink);text-align:right;display:flex;align-items:center;gap:6px}
+.frow .fst i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.frow .fst.none{color:var(--ink)}
+.frow .fst small{font-size:11px;font-weight:400;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -89,8 +99,11 @@ body.in-frame{background:transparent}
   <p class="demo" data-k="demo" hidden>見本のデータで表示しています（実際の混み具合ではありません）。</p>
   <div data-k="guide" aria-live="polite"></div>
   <section class="sec" aria-labelledby="fav-h" data-k="favsec" hidden>
-    <h2 id="fav-h">お気に入り</h2>
-    <ul class="list" data-k="fav" aria-live="polite"></ul>
+    <div class="favbox">
+      <h2 id="fav-h">いつもの店の混雑</h2>
+      <h3>お気に入り店舗</h3>
+      <ul class="favlist" data-k="fav" aria-live="polite" style="margin:0;padding:0;list-style:none"></ul>
+    </div>
   </section>
   <section class="sec" aria-labelledby="near-h">
     <h2 id="near-h">近くの店の混み具合</h2>
@@ -257,8 +270,14 @@ body.in-frame{background:transparent}
     ((last && last.stores) || []).forEach(function (s) { crowd[norm(s.name)] = s; });
     $("favsec").hidden = !names.length || !!only;
     $("fav").innerHTML = names.map(function (name) {
-      var n = norm(name), x = STORES.filter(function (v) { return norm(v[0]) === n; })[0];
-      return card(crowd[n] || { name: name, state: x ? "calm" : "none" }, today, { url: x ? x[3] : "" });
+      var n = norm(name), s = crowd[n], x = STORES.filter(function (v) { return norm(v[0]) === n; })[0], st = "", cls = "fst none";
+      var shown = s ? (s.state || stateOf(s, jstNow())) : (x ? "calm" : "none");
+      var i = s ? LEVELS.indexOf(s.level) : -1;
+      if (shown === "ok" && i >= 0) { cls = "fst"; st = '<i style="background:' + COLORS[i] + '"></i>' + esc(s.level) + '<small>' + hm(s.time) + '時点</small>'; }
+      else if (shown === "calm") { cls = "fst"; st = '<i style="background:' + COLORS[0] + '"></i>通常は空いています'; }
+      else if (shown === "off") { st = "判定の時間外"; }
+      else { st = "混雑情報なし"; }
+      return '<li class="frow"><span class="fname">' + esc(name) + '店</span><span class="' + cls + '">' + st + '</span></li>';
     }).join("");
   }
   document.addEventListener("click", function (e) {
