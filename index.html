@@ -238,7 +238,7 @@ body.in-frame{background:transparent}
       (t[c] = t[c] || []).push({ name: name, s: s });
       if (s) seen[norm(name)] = 1;
     };
-    STORES.forEach(function (x) { var a = String(x[4]), p = prefOfAddr(a), c = cityOf(a, p); if (!(p === "大阪府" || p === "東京都" || c === "名古屋市")) c = ""; put(x[0], p, c); });
+    STORES.forEach(function (x) { var a = String(x[4]), p = prefOfAddr(a), c = cityOf(a, p); if (p === "大阪府") c = c === "大阪市" ? "大阪市" : "その他"; else if (c !== "名古屋市") c = ""; put(x[0], p, c); });
     (data.stores || []).forEach(function (s) { if (!seen[norm(s.name)]) put(s.name, "", ""); });
     var saved = recall(OPEN_KEY, {}) || {};
     var prefs = Object.keys(tree).sort(function (a, b) { return prefIdx(a) - prefIdx(b); });
