@@ -293,6 +293,7 @@ body.in-frame{background:transparent}
       var attr = p.hasAttribute("data-pref") ? "data-pref" : "data-city", key = p.getAttribute(attr);
       var saved = recall(OPEN_KEY, {}) || {};
       saved[key] = p.getAttribute("aria-expanded") !== "true";
+      if (attr === "data-pref" && saved[key]) { if (key === "愛知県") saved["愛知県|名古屋市"] = true; if (key === "大阪府") saved["大阪府|大阪市"] = true; }
       keep(OPEN_KEY, saved);
       if (last) render(last);
       var again = listEl.querySelector('[' + attr + '="' + key + '"]');
