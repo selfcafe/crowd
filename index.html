@@ -90,6 +90,8 @@ body.in-frame{background:transparent}
 .frow .fst{flex:none;font-weight:700;color:var(--ink);text-align:right;display:flex;align-items:center;gap:6px}
 .frow .fst i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .frow .fst.none{color:var(--ink)}
+.mm{display:inline-grid;grid-template-columns:repeat(5,7px);gap:2px}
+.mm u{display:block;height:9px;background:#e6e4dc}
 .frow .fst small{font-size:11px;font-weight:400;color:var(--muted)}
 </style>
 </head>
@@ -169,7 +171,7 @@ body.in-frame{background:transparent}
     } else {
       cls += " stale"; label = "表示を休止中";
     }
-    if (!color || s.state === "calm") state = '<p class="state">' + esc(label) + '</p>';
+    if (!color) state = '<p class="state">' + esc(label) + '</p>';
     if (opt.url) when += '<a href="' + esc(opt.url) + '" target="_blank" rel="noopener">店舗ページ</a>';
     var gauge = '<div class="gauge" role="img" aria-label="' + esc(label) + '">' + LEVELS.map(function (_, k) {
       return '<i' + (color && k <= i ? ' style="background:' + color + '"' : "") + '></i>'; }).join("") + '</div>';
@@ -236,7 +238,7 @@ body.in-frame{background:transparent}
       (t[c] = t[c] || []).push({ name: name, s: s });
       if (s) seen[norm(name)] = 1;
     };
-    STORES.forEach(function (x) { var a = String(x[4]), p = prefOfAddr(a); put(x[0], p, cityOf(a, p)); });
+    STORES.forEach(function (x) { var a = String(x[4]), p = prefOfAddr(a), c = cityOf(a, p); if (!(p === "大阪府" || p === "東京都" || c === "名古屋市")) c = ""; put(x[0], p, c); });
     (data.stores || []).forEach(function (s) { if (!seen[norm(s.name)]) put(s.name, "", ""); });
     var saved = recall(OPEN_KEY, {}) || {};
     var prefs = Object.keys(tree).sort(function (a, b) { return prefIdx(a) - prefIdx(b); });
@@ -257,7 +259,7 @@ body.in-frame{background:transparent}
           '<small>' + list.length + '店</small>' + CHEV + '</button></li>');
         if (!cOpen) return;
         var calm = [];
-        list.forEach(function (v) { if (v.s) html.push(card(v.s, today)); else calm.push(v.name); });
+        list.forEach(function (v) { html.push(card(v.s || { name: v.name, state: "calm" }, today)); });
         if (calm.length) html.push('<li class="calm"><b>通常は空いています</b>' + calm.map(function (nm) { var on = isFav(nm); return '<span class="cs"><button type="button" class="fav" data-fav="' + esc(nm) + '" aria-pressed="' + on + '" aria-label="' + esc(nm) + '店を「お気に入り」' + (on ? "から外す" : "に入れる") + '">★</button>' + esc(nm) + '</span>'; }).join("") + '</li>');
       });
     });
@@ -275,8 +277,9 @@ body.in-frame{background:transparent}
       var n = norm(name), s = crowd[n], x = STORES.filter(function (v) { return norm(v[0]) === n; })[0], st = "", cls = "fst none";
       var shown = s ? (s.state || stateOf(s, jstNow())) : (x ? "calm" : "none");
       var i = s ? LEVELS.indexOf(s.level) : -1;
-      if (shown === "ok" && i >= 0) { cls = "fst"; st = '<i style="background:' + COLORS[i] + '"></i>' + esc(s.level) + '<small>' + hm(s.time) + '時点</small>'; }
-      else if (shown === "calm") { cls = "fst"; st = '<i style="background:' + COLORS[0] + '"></i>通常は空いています'; }
+      var mm = function (k) { var r = ""; for (var j = 0; j < 5; j++) r += '<u' + (j <= k ? ' style="background:' + COLORS[k] + '"' : "") + '></u>'; return '<span class="mm" aria-hidden="true">' + r + '</span>'; };
+      if (shown === "ok" && i >= 0) { cls = "fst"; st = mm(i) + esc(s.level) + '<small>' + hm(s.time) + '時点</small>'; }
+      else if (shown === "calm") { cls = "fst"; st = mm(0); }
       else if (shown === "off") { st = "判定の時間外"; }
       else { st = "混雑情報なし"; }
       return '<li class="frow"><span class="fname">' + esc(name) + '店</span><span class="' + cls + '">' + st + '</span></li>';
