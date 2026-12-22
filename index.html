@@ -114,7 +114,7 @@ body.in-frame{background:transparent}
     <div class="near">
       <div class="near-row">
         <button type="button" class="btn geo" data-k="geo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>現在地から探す</button>
-        <form data-k="find" role="search"><input type="search" data-k="q" placeholder="店名・地名（例：名駅、中村区、梅田）" aria-label="店名・地名で探す" enterkeyhint="search"><button type="submit" class="btn sub">探す</button></form>
+        <form data-k="find" role="search"><input type="search" data-k="q" placeholder="店名・地名" aria-label="店名・地名で探す" enterkeyhint="search"><button type="submit" class="btn sub">探す</button></form>
       </div>
       <p class="near-msg" data-k="nearmsg" aria-live="polite"></p>
     </div>
@@ -238,23 +238,23 @@ body.in-frame{background:transparent}
       (t[c] = t[c] || []).push({ name: name, s: s });
       if (s) seen[norm(name)] = 1;
     };
-    STORES.forEach(function (x) { var a = String(x[4]), p = prefOfAddr(a), c = cityOf(a, p); if (c !== "名古屋市" && c !== "大阪市") c = ""; put(x[0], p, c); });
+    STORES.forEach(function (x) { var a = String(x[4]), p = prefOfAddr(a), c = cityOf(a, p); if (c !== "名古屋市" && c !== "大阪市") c = (p === "愛知県" || p === "大阪府") ? "その他" : ""; put(x[0], p, c); });
     (data.stores || []).forEach(function (s) { if (!seen[norm(s.name)]) put(s.name, "", ""); });
     var saved = recall(OPEN_KEY, {}) || {};
     var prefs = Object.keys(tree).sort(function (a, b) { return prefIdx(a) - prefIdx(b); });
     var total = 0; prefs.forEach(function (p) { Object.keys(tree[p]).forEach(function (c) { total += tree[p][c].length; }); });
     var html = [];
     prefs.forEach(function (p) {
-      var cities = Object.keys(tree[p]).sort(function (a, b) { return (a === "") - (b === "") || yomiCmp(CITY_YOMI[a] || a, CITY_YOMI[b] || b); });
+      var cities = Object.keys(tree[p]).sort(function (a, b) { return ((a === "") + (a === "その他")) - ((b === "") + (b === "その他")) || yomiCmp(CITY_YOMI[a] || a, CITY_YOMI[b] || b); });
       var cnt = 0; cities.forEach(function (c) { cnt += tree[p][c].length; });
-      var pOpen = !p || only ? true : (p in saved ? !!saved[p] : total <= OPEN_ALL_MAX);
+      var pOpen = !p || only ? true : (p in saved ? !!saved[p] : (p === "愛知県" || p === "大阪府" || total <= OPEN_ALL_MAX));
       if (p) html.push('<li class="pref"><button type="button" data-pref="' + esc(p) + '" aria-expanded="' + pOpen + '">' + esc(p) +
         '<small>' + cnt + '店</small>' + CHEV + '</button></li>');
       if (!pOpen) return;
       cities.forEach(function (c) {
         var list = tree[p][c].slice().sort(function (a, b) { return yomiCmp(STORE_YOMI[a.name] || a.name, STORE_YOMI[b.name] || b.name); });
         var key = p + "|" + c;
-        var cOpen = !c || only ? true : (key in saved ? !!saved[key] : cities.length === 1);
+        var cOpen = !c || only ? true : (key in saved ? !!saved[key] : (c === "名古屋市" || c === "大阪市" || cities.length === 1));
         if (c) html.push('<li class="pref city"><button type="button" data-city="' + esc(key) + '" aria-expanded="' + cOpen + '">' + esc(c) +
           '<small>' + list.length + '店</small>' + CHEV + '</button></li>');
         if (!cOpen) return;
